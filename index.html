@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>EduVault — Education Financing Prototype</title>
+<style>
+:root{--bg:#f4f7fa;--card:#fff;--ink:#0b1f3a;--mut:#5b6b80;--line:#dde5ee;--navy:#0b1f3a;--teal:#0e9f94;--warn:#c2410c;--bad:#b91c1c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#08111f;--card:#0f1d33;--ink:#e8eef6;--mut:#92a3b8;--line:#1e3050;--navy:#14284a;--teal:#2dd4bf;--warn:#fb923c;--bad:#f87171}}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:var(--navy);color:#fff;padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+header b{font-size:18px}header b span{color:var(--teal)}
+select,input,button{font:inherit;border-radius:8px;border:1px solid var(--line);padding:9px 10px;background:var(--card);color:var(--ink);width:100%}
+header select{width:auto;background:#15305a;color:#fff;border-color:#2a4a7c}
+nav{display:flex;gap:6px;overflow-x:auto;padding:10px 12px;background:var(--card);border-bottom:1px solid var(--line)}
+nav button{width:auto;white-space:nowrap;border:0;background:none;color:var(--mut);padding:8px 12px}
+nav button.on{background:var(--teal);color:#fff}
+main{max-width:980px;margin:0 auto;padding:16px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px;animation:in .3s ease}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+.stat small{color:var(--mut);display:block}.stat b{font-size:22px}
+h2{margin:4px 0 12px;font-size:19px}h3{margin:0 0 8px;font-size:16px}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+.btn{background:var(--teal);color:#fff;border:0;font-weight:600;cursor:pointer;margin-top:12px}
+.btn.alt{background:var(--navy);color:#fff}.btn.sm{width:auto;padding:6px 10px;margin:2px;font-size:13px}
+.bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--teal)}
+.tbl{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+.tag{padding:2px 8px;border-radius:99px;font-size:12px;background:var(--line)}
+.note{font-size:12px;color:var(--mut)}.warn{color:var(--warn)}.bad{color:var(--bad)}.ok{color:var(--teal)}
+.row{display:grid;gap:10px;grid-template-columns:1fr 1fr}
+@media(max-width:520px){.row{grid-template-columns:1fr}}
+</style></head><body>
+<header><b>Edu<span>Vault</span></b><div><select id="role" onchange="setRole(this.value)">
+<option value="parent">Parent (Amaka Okoye)</option><option value="school">School admin</option><option value="fin">Financing officer</option><option value="admin">Platform admin</option></select></div></header>
+<nav id="nav"></nav><main id="app"></main>
+<script>
+const N=v=>"₦"+Math.round(v).toLocaleString("en-NG"),$=id=>document.getElementById(id);
+const seed=()=>({role:"parent",tab:"overview",
+fees:[{id:1,student:"Chidera Okoye",school:"Lagoon Prep School",item:"Tuition",total:600000,paid:200000,due:"2027-01-15"},
+{id:2,student:"Chidera Okoye",school:"Lagoon Prep School",item:"Books & uniform",total:85000,paid:85000,due:"2026-12-10"},
+{id:3,student:"Tobi Okoye",school:"Federal Univ. of Technology",item:"Tuition",total:450000,paid:0,due:"2027-02-01"}],
+pays:[],goals:[{id:1,name:"January tuition",student:"Chidera Okoye",target:400000,saved:150000,date:"2027-01-10",hist:[]}],
+apps:[],notes:[{t:"Tuition for Chidera Okoye is due 15 Jan 2027.",d:"2026-11-28"}],audit:[{t:"Demo data seeded",d:"2026-11-28"}]});
+let S;try{S=JSON.parse(localStorage.getItem("ev1"))}catch(e){}S=S||seed();
+const save=()=>{try{localStorage.setItem("ev1",JSON.stringify(S))}catch(e){}};
+const today=()=>new Date().toISOString().slice(0,10);
+const log=t=>S.audit.unshift({t,d:today()}),note=t=>S.notes.unshift({t,d:today()});
+const tabs={parent:["overview","pay","planner","savings","financing","alerts"],school:["collections"],fin:["applications"],admin:["platform"]};
+const names={overview:"Overview",pay:"Pay fees",planner:"Affordability planner",savings:"Savings vault",financing:"Financing",alerts:"Notifications",collections:"Fee collections",applications:"Applications",platform:"Platform"};
+function setRole(r){S.role=r;S.tab=tabs[r][0];save();render()}
+function tab(t){S.tab=t;save();render()}
+const out=f=>f.total-f.paid;
+const bar=p=>`<div class="bar"><i style="width:${Math.min(100,p)}%"></i></div>`;
+const V={
+overview(){const tot=S.fees.reduce((a,f)=>a+f.total,0),pd=S.fees.reduce((a,f)=>a+f.paid,0),sv=S.goals.reduce((a,g)=>a+g.saved,0);
+const stu=[...new Set(S.fees.map(f=>f.student))];
+return `<div class="grid"><div class="card stat"><small>Total education expenses</small><b>${N(tot)}</b></div><div class="card stat"><small>Outstanding fees</small><b class="warn">${N(tot-pd)}</b></div><div class="card stat"><small>Paid (simulated)</small><b class="ok">${N(pd)}</b></div><div class="card stat"><small>Savings vault (simulated)</small><b>${N(sv)}</b></div></div>
+<div class="card"><h3>Fees by student</h3>${stu.map(s=>{const a=S.fees.filter(f=>f.student==s),t=a.reduce((x,f)=>x+f.total,0),p=a.reduce((x,f)=>x+f.paid,0);return `<p><b>${s}</b> · ${a[0].school}<br><span class="note">${N(p)} paid of ${N(t)}</span>${bar(p/t*100)}</p>`}).join("")}</div>
+<div class="card"><h3>Fee schedule</h3><div class="tbl"><table><tr><th>Student</th><th>Item</th><th>Total</th><th>Balance</th><th>Due</th></tr>${S.fees.map(f=>`<tr><td>${f.student}</td><td>${f.item}</td><td>${N(f.total)}</td><td class="${out(f)?"warn":"ok"}">${out(f)?N(out(f)):"Cleared"}</td><td>${f.due}</td></tr>`).join("")}</table></div></div>
+<div class="card"><h3>Recent payments</h3>${S.pays.length?S.pays.slice(0,5).map(p=>`<p>${p.r} · ${p.item} · <b>${N(p.amt)}</b> <span class="note">${p.d}</span></p>`).join(""):'<p class="note">No payments yet. Use “Pay fees”.</p>'}</div>`},
+pay(){const open=S.fees.filter(f=>out(f)>0);
+return `<div class="card"><h2>Simulated fee payment</h2><label>Fee</label><select id="pf" onchange="$('pa').value=out(S.fees.find(x=>x.id==this.value))">${open.map(f=>`<option value="${f.id}">${f.student} — ${f.item} (${N(out(f))} due)</option>`).join("")}</select>
+<label>Amount (₦) — full or partial</label><input id="pa" type="number" min="1" value="${open[0]?out(open[0]):""}"><div id="pe" class="bad note"></div>
+<button class="btn" onclick="doPay()">Confirm simulated payment</button><p class="note">No real money moves. Balances update everywhere instantly.</p></div>
+<div class="card"><h3>Transaction history</h3>${S.pays.map(p=>`<p>🧾 <b>${p.r}</b> · ${p.student} · ${p.item} · ${N(p.amt)} · ${p.d}</p>`).join("")||'<p class="note">None yet.</p>'}</div>`},
+planner(){return `<div class="card"><h2>Education affordability planner</h2><div class="row"><div><label>Number of children</label><input id="pc" type="number" value="2" min="1" oninput="plan()"></div><div><label>Fee per child (₦)</label><input id="pfee" type="number" value="450000" oninput="plan()"></div><div><label>Other expenses (₦)</label><input id="po" type="number" value="120000" oninput="plan()"></div><div><label>Monthly budget (₦)</label><input id="pb" type="number" value="100000" oninput="plan()"></div></div><label>Months until payment</label><input id="pm" type="number" value="6" min="1" oninput="plan()"><div id="po2"></div></div>`},
+savings(){return `<div class="card"><h2>Education savings vault</h2><p class="note">Simulated savings — not real bank deposits.</p>${S.goals.map(g=>{const p=g.saved/g.target*100;return `<div style="margin:14px 0"><b>${g.name}</b> · ${g.student} <span class="note">target ${N(g.target)} by ${g.date}</span>${bar(p)}<span class="note">${N(g.saved)} saved · ${p.toFixed(0)}%</span><div style="display:flex;gap:6px;margin-top:6px"><input id="c${g.id}" type="number" placeholder="Contribution ₦"><button class="btn sm alt" style="margin:0" onclick="contrib(${g.id})">Add</button></div></div>`}).join("")}</div>
+<div class="card"><h3>New goal</h3><label>Name</label><input id="gn"><label>Student</label><select id="gs">${[...new Set(S.fees.map(f=>f.student))].map(s=>`<option>${s}</option>`).join("")}</select><div class="row"><div><label>Target ₦</label><input id="gt" type="number"></div><div><label>Target date</label><input id="gd" type="date"></div></div><button class="btn" onclick="newGoal()">Create goal</button></div>`},
+financing(){return `<div class="card"><h2>Financing calculator <span class="tag">Illustrative only</span></h2><div class="row"><div><label>Amount (₦)</label><input id="fa" type="number" value="500000" oninput="calc()"></div><div><label>Period (months)</label><input id="fm" type="number" value="12" oninput="calc()"></div><div><label>Illustrative annual rate (%)</label><input id="fr" type="number" value="18" oninput="calc()"></div><div><label>Upfront fee (%)</label><input id="ff" type="number" value="1" oninput="calc()"></div></div><div id="fo"></div><p class="note">Not a lender offer. Demonstration figures only.</p></div>
+<div class="card"><h3>Apply for financing (simulated)</h3><label>Student / fee</label><select id="ap">${S.fees.filter(f=>out(f)>0).map(f=>`<option value="${f.id}">${f.student} — ${f.item} (${N(out(f))})</option>`).join("")}</select><div class="row"><div><label>Requested (₦)</label><input id="aq" type="number"></div><div><label>Household monthly income (₦)</label><input id="ai" type="number"></div></div><label>Supporting document (name only, simulated)</label><input id="ad" placeholder="e.g. admission-letter.pdf"><div id="ae" class="bad note"></div><button class="btn" onclick="apply()">Submit application</button></div>
+<div class="card"><h3>My applications</h3>${S.apps.map(a=>`<p>#${a.id} · ${a.student} · ${N(a.amt)} · <span class="tag">${a.status}</span> ${a.docNeeded?`<button class="btn sm" onclick="sendDoc(${a.id})">Upload requested documents</button>`:""}<br><span class="note">${a.hist.join(" → ")}</span></p>`).join("")||'<p class="note">None yet.</p>'}</div>`},
+alerts(){return `<div class="card"><h2>Notification centre</h2>${S.notes.map(n=>`<p>🔔 ${n.t} <span class="note">${n.d}</span></p>`).join("")}</div>`},
+collections(){const tot=S.fees.reduce((a,f)=>a+f.total,0),pd=S.fees.reduce((a,f)=>a+f.paid,0);
+return `<div class="grid"><div class="card stat"><small>Billed</small><b>${N(tot)}</b></div><div class="card stat"><small>Collected</small><b class="ok">${N(pd)}</b></div><div class="card stat"><small>Collection rate</small><b>${(pd/tot*100).toFixed(0)}%</b></div></div>
+<div class="card"><h3>Payment status by school</h3><div class="tbl"><table><tr><th>School</th><th>Student</th><th>Item</th><th>Paid</th><th>Status</th></tr>${S.fees.map(f=>`<tr><td>${f.school}</td><td>${f.student}</td><td>${f.item}</td><td>${N(f.paid)}/${N(f.total)}</td><td>${out(f)==0?"Paid":f.paid?"Partial":"Unpaid"}</td></tr>`).join("")}</table></div></div>`},
+applications(){return `<div class="card"><h2>Financing applications</h2><p class="note">Demonstration review workflow — no real credit decisions.</p>${S.apps.map(a=>`<div style="border-top:1px solid var(--line);padding:10px 0"><b>#${a.id} ${a.student}</b> · ${N(a.amt)} · income ${N(a.inc)} · doc: ${a.doc||"—"}<br><span class="tag">${a.status}</span><div>${["Under review","Additional documents required","Approved","Declined","Disbursed"].map(s=>`<button class="btn sm alt" onclick="setStatus(${a.id},'${s}')">${s}</button>`).join("")}</div></div>`).join("")||'<p class="note">No submitted applications yet. Switch to Parent and submit one.</p>'}</div>`},
+platform(){return `<div class="grid"><div class="card stat"><small>Schools</small><b>${new Set(S.fees.map(f=>f.school)).size}</b></div><div class="card stat"><small>Students</small><b>${new Set(S.fees.map(f=>f.student)).size}</b></div><div class="card stat"><small>Simulated payments</small><b>${N(S.pays.reduce((a,p)=>a+p.amt,0))}</b></div><div class="card stat"><small>Applications</small><b>${S.apps.length}</b></div></div>
+<div class="card"><h3>Audit log</h3>${S.audit.slice(0,30).map(a=>`<p class="note">${a.d} · ${a.t}</p>`).join("")}</div><button class="btn alt" onclick="localStorage.removeItem('ev1');S=seed();render()">Reset demo data</button>`}};
+function render(){$("role").value=S.role;$("nav").innerHTML=tabs[S.role].map(t=>`<button class="${t==S.tab?"on":""}" onclick="tab('${t}')">${names[t]}${t=="alerts"?" ("+S.notes.length+")":""}</button>`).join("");$("app").innerHTML=V[S.tab]();if(S.tab=="planner")plan();if(S.tab=="financing")calc()}
+function doPay(){const f=S.fees.find(x=>x.id==$("pf").value),a=+$("pa").value;
+if(!f||!(a>0)||a>out(f)){$("pe").textContent="Enter an amount between ₦1 and the outstanding balance.";return}
+f.paid+=a;const r="RCT-"+(1000+S.pays.length+1);S.pays.unshift({r,student:f.student,item:f.item,amt:a,d:today()});
+note(`Payment ${r} of ${N(a)} confirmed for ${f.student} (${f.item}).`);log(`Simulated payment ${r} ${N(a)}`);save();render()}
+function plan(){const c=+$("pc").value||0,fee=+$("pfee").value||0,o=+$("po").value||0,b=+$("pb").value||0,m=Math.max(1,+$("pm").value||1),t=c*fee+o,req=t/m,gap=Math.max(0,req-b)*m;
+const sc=[m,m+3,m+6].map(k=>`<tr><td>${k} months</td><td>${N(t/k)}</td><td class="${t/k>b?"bad":"ok"}">${t/k>b?"Gap "+N((t/k-b)*k):"Affordable"}</td></tr>`).join("");
+$("po2").innerHTML=`<div class="grid" style="margin-top:12px"><div class="card stat"><small>Total expected</small><b>${N(t)}</b></div><div class="card stat"><small>Required monthly</small><b>${N(req)}</b></div><div class="card stat"><small>Weekly target</small><b>${N(req*12/52)}</b></div><div class="card stat"><small>Funding gap</small><b class="${gap?"bad":"ok"}">${N(gap)}</b></div></div>
+<p><b>Priority:</b> 1) tuition (${N(c*fee)}), 2) other expenses (${N(o)}).</p><p>${gap?`Raise monthly savings by <b>${N(req-b)}</b>, or extend the timeline below.`:"Your budget covers the plan."} Budget covers ${Math.min(100,b/req*100).toFixed(0)}% of the requirement.</p><div class="tbl"><table><tr><th>Scenario</th><th>Monthly</th><th>Result</th></tr>${sc}</table></div><p class="note">Formula: (children × fee + other) ÷ months.</p>`}
+function contrib(id){const g=S.goals.find(x=>x.id==id),a=+$("c"+id).value;if(!(a>0))return;g.saved+=a;g.hist.push({a,d:today()});
+if(g.saved>=g.target)note(`Savings goal “${g.name}” reached! (simulated)`);else if(g.saved/g.target>=.5&&(g.saved-a)/g.target<.5)note(`Milestone: “${g.name}” is past 50%.`);
+log(`Contribution ${N(a)} to ${g.name}`);save();render()}
+function newGoal(){const n=$("gn").value.trim(),t=+$("gt").value,d=$("gd").value;if(!n||!(t>0)||!d)return alert("Please fill in name, target and date.");
+S.goals.push({id:Date.now(),name:n,student:$("gs").value,target:t,saved:0,date:d,hist:[]});log("Goal created: "+n);save();render()}
+function calc(){const P=+$("fa").value||0,n=Math.max(1,+$("fm").value||1),i=(+$("fr").value||0)/1200,fee=P*(+$("ff").value||0)/100,m=i?P*i/(1-Math.pow(1+i,-n)):P/n,tot=m*n+fee;
+$("fo").innerHTML=`<div class="grid" style="margin-top:12px"><div class="card stat"><small>Monthly repayment</small><b>${N(m)}</b></div><div class="card stat"><small>Total repayment</small><b>${N(tot)}</b></div><div class="card stat"><small>Interest</small><b>${N(m*n-P)}</b></div><div class="card stat"><small>Total cost of financing</small><b>${N(tot-P)}</b></div></div>`}
+function apply(){const f=S.fees.find(x=>x.id==$("ap").value),q=+$("aq").value,inc=+$("ai").value;
+if(!f||!(q>0)||q>out(f)||!(inc>0)){$("ae").textContent="Enter a request up to the outstanding balance, and household income.";return}
+const id=S.apps.length+1;S.apps.unshift({id,student:f.student,amt:q,inc,doc:$("ad").value||"",status:"Submitted",hist:["Submitted"]});
+note(`Financing application #${id} submitted.`);log(`Application #${id} submitted`);save();render()}
+function setStatus(id,s){const a=S.apps.find(x=>x.id==id);a.status=s;a.hist.push(s);a.docNeeded=s=="Additional documents required";
+note(a.docNeeded?`Application #${id}: additional documents requested.`:`Application #${id} is now: ${s}.`);log(`App #${id} → ${s} (officer)`);save();render()}
+function sendDoc(id){const a=S.apps.find(x=>x.id==id);a.docNeeded=false;a.status="Under review";a.hist.push("Documents uploaded","Under review");log(`App #${id} documents uploaded`);save();render()}
+render();
+</script></body></html>
